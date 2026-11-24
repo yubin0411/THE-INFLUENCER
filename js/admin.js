@@ -962,7 +962,12 @@
       <li><a href="${esc(soopUrl(c.id))}" target="_blank" rel="noopener">${c.live ? '<span class="badge-live soop" style="position:static">LIVE</span> ' : ""}${esc(c.nick || c.id)}</a>
         <span class="muted">${esc(c.id)}</span>
         <button type="button" class="mini-action danger" data-unlink-soop="${esc(c.id)}">연결 해제</button></li>`).join("");
-    if (!ready) $("#ed-youtube-list").innerHTML = $("#ed-soop-list").innerHTML = "";
+    const t = m?.toonation;
+    $("#ed-toon-list").innerHTML = t ? `
+      <li><span>${t.connected ? "● 연결됨" : t.error ? `연결 안 됨 (${esc(t.error)})` : "연결 중…"}</span>
+        <span class="muted">키 ${esc(t.key)}${t.last_donation_at ? ` · 마지막 후원 ${new Date(t.last_donation_at).toLocaleString("ko-KR")}` : ""}</span>
+        <button type="button" class="mini-action danger" data-unlink-toon>연결 해제</button></li>` : "";
+    if (!ready) $("#ed-youtube-list").innerHTML = $("#ed-soop-list").innerHTML = $("#ed-toon-list").innerHTML = "";
   }
 
   function fillEditor(m) {
@@ -1004,12 +1009,13 @@
 
   // 이미지 삭제 · 채널 연결 해제 (바로 반영)
   form.addEventListener("click", (e) => {
-    const btn = e.target.closest("#ed-photo-del, #ed-promise-del, [data-unlink-yt], [data-unlink-soop]");
+    const btn = e.target.closest("#ed-photo-del, #ed-promise-del, [data-unlink-yt], [data-unlink-soop], [data-unlink-toon]");
     if (!btn || !editing?.id) return;
     if (!confirmClick(btn)) return;
     act(btn, async () => {
       if (btn.id) await api(`api/admin/members/${editing.id}/image/delete`, { kind: btn.id === "ed-promise-del" ? "promise" : "photo" });
       else if (btn.dataset.unlinkYt) await api(`api/admin/channels/${encodeURIComponent(btn.dataset.unlinkYt)}/delete`, {});
+      else if (btn.hasAttribute("data-unlink-toon")) await api(`api/admin/members/${editing.id}/toonation`, { url: "" });
       else await api(`api/admin/soop/${encodeURIComponent(btn.dataset.unlinkSoop)}/delete`, {});
       note.textContent = "반영했습니다.";
       await loadChannels();
@@ -1048,6 +1054,12 @@
         note.textContent = "SOOP 방송국 확인 중…";
         const r = await api(`api/admin/members/${id}/soop`, { soop: f.soop_new.value });
         f.soop_new.value = "";
+        done.push(r.message);
+      }
+      if (f.toon_new.value.trim()) {
+        note.textContent = "투네이션 알림창 확인 중…";
+        const r = await api(`api/admin/members/${id}/toonation`, { url: f.toon_new.value });
+        f.toon_new.value = "";
         done.push(r.message);
       }
       note.textContent = `저장했습니다: ${done.join(" · ")}`;

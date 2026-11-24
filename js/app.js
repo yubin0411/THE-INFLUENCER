@@ -356,11 +356,11 @@
     it.thumb ? `<img class="${cls}" src="${esc(it.thumb)}" alt="" loading="lazy">` : `<span class="${cls} member-avatar" aria-hidden="true"></span>`;
 
   const PLATFORMS = [{ id: "all", name: "전체" }, { id: "soop", name: "SOOP" }, { id: "youtube", name: "유튜브" }];
-  // 후원 단위: SOOP 은 별풍선 개수, 유튜브는 슈퍼챗 원(₩). 한 화면에는 한 플랫폼만 보여 줌 (DP = 지금 보고 있는 후원 플랫폼)
+  // 후원 단위: SOOP 은 별풍선 개수, 유튜브는 슈퍼챗 · 투네이션 웹후원 원(₩). 한 화면에는 한 플랫폼만 보여 줌 (DP = 지금 보고 있는 후원 플랫폼)
   let DP = "soop";
   const dn = (v, p = DP) => (p === "youtube" ? `₩${fmtNum(v)}` : `🎈 ${fmtNum(v)}개`);
   const dnPlain = (v, p = DP) => (p === "youtube" ? `${fmtNum(v)}원` : `${fmtNum(v)}개`);
-  const DN_NAME = { soop: "SOOP 별풍선", youtube: "유튜브 슈퍼챗" };
+  const DN_NAME = { soop: "SOOP 별풍선", youtube: "유튜브 슈퍼챗 · 웹후원" };
   const rkDp = () => (RK.platform === "youtube" ? "youtube" : "soop");
   const SORTS_RK = [
     { id: "time", name: "방송시간 순", unit: (it) => fmtHours(it.seconds) },
@@ -549,7 +549,7 @@
     const ranked = items.filter((it) => sortValue(it, RK.sort) > 0);
     const rest = items.filter((it) => !(sortValue(it, RK.sort) > 0));
     if (q) items = items.filter((it) => it.name.toLowerCase().includes(q));
-    const what = { time: "방송 시간", viewers: "현재 시청자 수", peak: "최고 시청자 수", followers: "팔로워 증가", donation: `받은 후원(${rkDp() === "youtube" ? "슈퍼챗" : "별풍선"})` }[RK.sort];
+    const what = { time: "방송 시간", viewers: "현재 시청자 수", peak: "최고 시청자 수", followers: "팔로워 증가", donation: `받은 후원(${rkDp() === "youtube" ? "슈퍼챗 · 웹후원" : "별풍선"})` }[RK.sort];
     $("#rk-range").innerHTML = `📅 <b>${rangeText(d.period)}</b> ${esc(d.period.label)} 동안 집계된 ${what} 기준 순위예요.${RK.platform !== "all" ? ` · ${RK.platform === "soop" ? "SOOP" : "유튜브"}만` : ""}${RK.category !== "all" ? ` · ${catName(RK.category)}` : ""}`;
     $("#rk-metric-label").textContent = what;
     const max = Math.max(1, ...ranked.map((it) => sortValue(it, RK.sort)));
@@ -651,7 +651,7 @@
   const MD_TABS = [{ id: "home", name: "홈" }, { id: "schedule", name: "방송 일정" }, { id: "records", name: "방송 기록" }, { id: "donors", name: "후원자 랭킹" }, { id: "activity", name: "순위 · 활동" }];
   const METRICS = [
     { id: "seconds", name: "방송시간", fmt: fmtHours, axis: fmtHoursShort, total: (d) => fmtHours(d.reduce((a, x) => a + x.seconds, 0)), totalNote: "합계 방송 시간" },
-    { id: "donation", name: "후원", fmt: (v) => dnPlain(v), axis: (v) => fmtCount(v), total: (d) => dnPlain(d.reduce((a, x) => a + (x.donation || 0), 0)), get totalNote() { return DP === "youtube" ? "받은 슈퍼챗 합계" : "받은 별풍선 합계"; } },
+    { id: "donation", name: "후원", fmt: (v) => dnPlain(v), axis: (v) => fmtCount(v), total: (d) => dnPlain(d.reduce((a, x) => a + (x.donation || 0), 0)), get totalNote() { return DP === "youtube" ? "받은 슈퍼챗 · 웹후원 합계" : "받은 별풍선 합계"; } },
     { id: "peak", name: "최고 시청자", fmt: (v) => `${fmtNum(v)}명`, axis: (v) => fmtCount(v), total: (d) => `${fmtNum(Math.max(0, ...d.map((x) => x.peak)))}명`, totalNote: "기간 최고 시청자" },
     { id: "avg", name: "평균 시청자", fmt: (v) => `${fmtNum(v)}명`, axis: (v) => fmtCount(v), total: (d) => { const on = d.filter((x) => x.avg); return `${fmtNum(on.length ? Math.round(on.reduce((a, x) => a + x.avg, 0) / on.length) : 0)}명`; }, totalNote: "방송한 날 평균" },
     { id: "followers", name: "팔로워", fmt: (v) => `${fmtNum(v)}명`, axis: (v) => fmtCount(v), total: (d) => { const f = d.filter((x) => x.followers != null); return f.length ? `${fmtNum(f.at(-1).followers)}명` : "-"; }, totalNote: "기간 마지막 팔로워" },
@@ -973,7 +973,7 @@
 
   const DN = { member: "all", q: "", dplat: "soop" };
   const dnToggle = () => `<div class="seg" role="group" aria-label="후원 플랫폼">${["soop", "youtube"].map((p) =>
-    `<button type="button" data-dn-plat="${p}" class="${DN.dplat === p ? "is-active" : ""}">${logo(p)} ${p === "youtube" ? "슈퍼챗" : "별풍선"}</button>`).join("")}</div>`;
+    `<button type="button" data-dn-plat="${p}" class="${DN.dplat === p ? "is-active" : ""}">${logo(p)} ${p === "youtube" ? "유튜브" : "별풍선"}</button>`).join("")}</div>`;
   let dnData = null, dnSeq = 0;
 
   function renderDonorsRoute(params) {
@@ -987,7 +987,7 @@
     $("#rank-view").innerHTML = `
       <section class="rk-page">
         <div class="rk-page-head"><h2>후원자 랭킹</h2>${dnToggle()}</div>
-        <p class="head-note">${DN.dplat === "youtube" ? "유튜브 슈퍼챗 · 슈퍼스티커 기준 (원)" : "SOOP 별풍선 기준 (개)"} · 실시간 집계</p>
+        <p class="head-note">${DN.dplat === "youtube" ? "유튜브 슈퍼챗 · 슈퍼스티커 + 투네이션 웹후원 기준 (원)" : "SOOP 별풍선 기준 (개)"} · 실시간 집계</p>
         <div class="rk-filters">
           <div class="rk-filter-row">
             <div class="chips dn-members">
@@ -1061,7 +1061,7 @@
         ${rising.length ? rising.map((x) => `<a class="side-row" href="${donorHref(x.key)}">${donorAvatar(x.nick, "small")}<strong>${esc(x.nick)}</strong>${changeMark(x.change)}</a>`).join("") : '<p class="side-empty">어제보다 순위가 오른 후원자가 없어요.</p>'}
       </section>
       <section class="side-card"><h3>✦ 집계 기준</h3>
-        <p class="side-empty">${DP === "youtube" ? "멤버 유튜브 라이브 채팅의 슈퍼챗 · 슈퍼스티커를 모아서 셉니다. 외화는 대략 환율로 원 환산했어요." : "멤버 SOOP 방송 채팅에 올라오는 별풍선 선물을 그대로 모아서 셉니다. 애드벌룬 · 영상풍선은 빠져 있어요."} 서버가 꺼져 있던 시간의 후원은 빠질 수 있는 추정치예요.</p>
+        <p class="side-empty">${DP === "youtube" ? "멤버 유튜브 라이브 채팅의 슈퍼챗 · 슈퍼스티커와 투네이션 알림창으로 들어온 웹후원을 모아서 셉니다. 외화 슈퍼챗은 대략 환율로 원 환산했어요. 계좌후원은 빠져 있어요." : "멤버 SOOP 방송 채팅에 올라오는 별풍선 선물을 그대로 모아서 셉니다. 애드벌룬 · 영상풍선은 빠져 있어요."} 서버가 꺼져 있던 시간의 후원은 빠질 수 있는 추정치예요.</p>
         <p class="side-foot">후원자를 누르면 누구에게 언제 얼마나 후원했는지 자세히 볼 수 있어요.</p>
       </section>`;
   }
@@ -1797,13 +1797,13 @@
     bg.innerHTML = b.banner ? `<img src="${esc(b.banner)}" alt="">` : "";
     document.body.classList.toggle("has-bg", !!b.banner);
     // 홈 맨 위에도 같은 배너를 가로 꽉 차게 (링크가 있으면 누르면 이동)
-    const hero = b.banner ? `<img src="${esc(b.banner)}" alt="THE INFLUENCER 배너" fetchpriority="high">` : "";
+    const hero = b.banner ? `<img src="${esc(b.banner)}" alt="ONE PICK 배너" fetchpriority="high">` : "";
     $("#hero-img").innerHTML = hero && b.banner_link ? `<a href="${esc(b.banner_link)}" target="_blank" rel="noopener">${hero}</a>` : hero;
     $("#home-hero").classList.toggle("no-img", !b.banner);
 
     const sns = [["youtube", "YouTube", b.youtube_url], ["soop", "SOOP", b.soop_url]];
     $("#footer-sns").innerHTML = sns.map(([pf, name, url]) => url
-      ? `<a class="sns-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="THE INFLUENCER ${name}">${logo(pf)}<span>${name}</span></a>`
+      ? `<a class="sns-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="ONE PICK ${name}">${logo(pf)}<span>${name}</span></a>`
       : `<span class="sns-link">${logo(pf)}<span>${name}</span></span>`).join("");
   }
 

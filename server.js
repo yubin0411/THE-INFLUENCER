@@ -1,5 +1,5 @@
 /*
- * THE INFLUENCER 서버
+ * ONE PICK 서버
  *   실행: node server.js   (기본 http://localhost:8000)
  *   설정: .env  →  YOUTUBE_API_KEY, ADMIN_ID, ADMIN_PASSWORD, (선택) PORT
  */
@@ -18,6 +18,7 @@ const youtube = require("./lib/youtube");
 const soop = require("./lib/soop");
 const ytchat = require("./lib/ytchat");
 const soopchat = require("./lib/soopchat");
+const toonation = require("./lib/toonation");
 const broadcasts = require("./lib/broadcasts");
 const sheet = require("./lib/sheet");
 
@@ -388,7 +389,7 @@ route("POST", "/api/admin/users/:id", async (req, p) => {
 // 후원 수집 상태 (SOOP 채팅 연결 · 유튜브 채팅 읽기 · 저장된 건수)
 route("GET", "/api/admin/collect", (req) => {
   requireAdmin(req);
-  return { soop: soopchat.status(), youtube: ytchat.status(),
+  return { soop: soopchat.status(), youtube: ytchat.status(), toonation: toonation.status(),
     saved: db.prepare("SELECT platform, COUNT(*) AS count, SUM(amount) AS total, MAX(at) AS last_at FROM donations GROUP BY platform").all() };
 });
 
@@ -478,6 +479,7 @@ route("GET", "/api/admin/members", (req) => {
     EXISTS (SELECT 1 FROM videos v WHERE v.channel_id = c.id AND v.live = 'live') AS is_live
     FROM channels c ORDER BY c.created_at`).all();
   const soops = db.prepare("SELECT id, nick, thumb, member_id, live, title, checked_at FROM soop_channels ORDER BY created_at").all();
+  const toonStatus = new Map(toonation.status().map((x) => [x.member, x]));
   return db.prepare("SELECT * FROM members ORDER BY sort, name").all().map((r) => ({
     ...r,
     sig_ids: JSON.parse(r.sig_ids || "[]"),
@@ -487,6 +489,7 @@ route("GET", "/api/admin/members", (req) => {
     is_live: !!live.get(String(r.id))?.is_live,
     youtubes: channels.filter((c) => c.member_id === r.id),
     soops: soops.filter((c) => c.member_id === r.id),
+    toonation_key: undefined, toonation: r.toonation_key ? { key: `${r.toonation_key.slice(0, 6)}…`, ...toonStatus.get(r.id) } : null,
   }));
 });
 
@@ -621,6 +624,23 @@ route("POST", "/api/admin/channels/:id/delete", (req, p) => {
   requireAdmin(req);
   db.prepare("DELETE FROM channels WHERE id = ?").run(p.id);
   return { ok: true };
+});
+
+// 투네이션 통합 알림창 연결 (유튜브 웹후원 자동 기록). 주소를 비우면 연결 해제
+route("POST", "/api/admin/members/:id/toonation", async (req, p) => {
+  requireAdmin(req);
+  const m = memberRow(p.id);
+  const b = await readJson(req);
+  const key = toonation.parseKey(b.url);
+  if (key === null) fail(400, "투네이션 알림창 주소를 넣으세요. (https://toon.at/widget/alertbox/…)");
+  if (key) {
+    const dup = db.prepare("SELECT name FROM members WHERE toonation_key = ? AND id != ?").get(key, m.id);
+    if (dup) fail(409, `이미 ${dup.name} 멤버에 등록된 알림창입니다.`);
+    await toonation.fetchPayload(key).catch((e) => fail(400, e.message));
+  }
+  db.prepare("UPDATE members SET toonation_key = ?, updated_at = ? WHERE id = ?").run(key || null, Date.now(), m.id);
+  toonation.sync();
+  return { ok: true, message: key ? "투네이션 알림창 연결 완료 — 이제부터 들어오는 웹후원이 기록돼요." : "투네이션 연결을 해제했어요." };
 });
 
 // SOOP 방송국 연결
@@ -1503,6 +1523,7 @@ http.createServer(async (req, res) => {
   youtube.startScheduler();
   soop.startScheduler();
   ytchat.startScheduler(); // 유튜브 슈퍼챗 기록
+  toonation.startScheduler(); // 투네이션 웹후원 기록
   // 구글 시트 → 시그 목록 (5분마다)
   setTimeout(syncAllSheets, 10 * 1000);
   setInterval(syncAllSheets, 5 * 60 * 1000);
